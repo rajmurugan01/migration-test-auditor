@@ -1,0 +1,7 @@
+object: CUSTOMER_LABEL
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "no middle name", "source_sql": "SELECT mta.customer_label(1) FROM dual", "target_sql": "SELECT mta.customer_label(1)"}
+  - {"id": "c2", "description": "with middle name", "source_sql": "SELECT mta.customer_label(2) FROM dual", "target_sql": "SELECT mta.customer_label(2)"}
+  - {"id": "c3", "description": "missing customer", "source_sql": "SELECT mta.customer_label(999) FROM dual", "target_sql": "SELECT mta.customer_label(999)"}

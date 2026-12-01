@@ -1,0 +1,8 @@
+object: AVERAGE_LINE_QTY
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "fractional average", "source_sql": "SELECT mta.average_line_qty(3) FROM dual", "target_sql": "SELECT mta.average_line_qty(3)"}
+  - {"id": "c2", "description": "half average", "source_sql": "SELECT mta.average_line_qty(2) FROM dual", "target_sql": "SELECT mta.average_line_qty(2)"}
+  - {"id": "c3", "description": "single line", "source_sql": "SELECT mta.average_line_qty(1) FROM dual", "target_sql": "SELECT mta.average_line_qty(1)"}
+  - {"id": "c4", "description": "no lines", "source_sql": "SELECT mta.average_line_qty(999) FROM dual", "target_sql": "SELECT mta.average_line_qty(999)"}

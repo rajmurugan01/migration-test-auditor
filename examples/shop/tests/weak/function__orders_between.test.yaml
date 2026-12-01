@@ -1,0 +1,5 @@
+object: ORDERS_BETWEEN
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "wide range", "source_sql": "SELECT mta.orders_between(TO_DATE('2025-12-01 00:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-03-01 00:00', 'YYYY-MM-DD HH24:MI')) FROM dual", "target_sql": "SELECT mta.orders_between(TIMESTAMP '2025-12-01 00:00:00', TIMESTAMP '2026-03-01 00:00:00')"}

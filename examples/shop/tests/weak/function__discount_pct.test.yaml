@@ -1,0 +1,5 @@
+object: DISCOUNT_PCT
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "typical input", "source_sql": "SELECT mta.discount_pct('SPRING') FROM dual", "target_sql": "SELECT mta.discount_pct('SPRING')"}

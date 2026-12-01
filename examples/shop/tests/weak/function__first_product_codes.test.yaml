@@ -1,0 +1,5 @@
+object: FIRST_PRODUCT_CODES
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "typical input", "source_sql": "SELECT mta.first_product_codes(10) FROM dual", "target_sql": "SELECT mta.first_product_codes(10)"}

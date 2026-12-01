@@ -1,0 +1,166 @@
+{
+ "format": 2,
+ "session_tz": "Australia/Sydney",
+ "oracle": "23.26.4.0.0",
+ "outcomes": {
+  "MTA.AVERAGE_LINE_QTY [c1]": {
+   "value": {
+    "n": "1.67"
+   }
+  },
+  "MTA.AVERAGE_LINE_QTY [c2]": {
+   "value": {
+    "n": "3.5"
+   }
+  },
+  "MTA.AVERAGE_LINE_QTY [c3]": {
+   "value": {
+    "n": "1"
+   }
+  },
+  "MTA.AVERAGE_LINE_QTY [c4]": {
+   "value": null
+  },
+  "MTA.CHECK_QUANTITY [c1]": {
+   "value": "accepted"
+  },
+  "MTA.CHECK_QUANTITY [c2]": {
+   "value": "rejected"
+  },
+  "MTA.CHECK_QUANTITY [c3]": {
+   "value": "rejected"
+  },
+  "MTA.CHECK_QUANTITY [c4]": {
+   "value": "rejected"
+  },
+  "MTA.CHECK_QUANTITY [c5]": {
+   "value": "accepted"
+  },
+  "MTA.CUSTOMER_LABEL [c1]": {
+   "value": "Silva, Ana "
+  },
+  "MTA.CUSTOMER_LABEL [c2]": {
+   "value": "Nguyen, John Paul"
+  },
+  "MTA.CUSTOMER_LABEL [c3]": {
+   "value": "unknown customer"
+  },
+  "MTA.DISCOUNT_PCT [c1]": {
+   "value": {
+    "n": "7.5"
+   }
+  },
+  "MTA.DISCOUNT_PCT [c2]": {
+   "value": {
+    "n": "-1"
+   }
+  },
+  "MTA.DISCOUNT_PCT [c3]": {
+   "value": {
+    "n": "0"
+   }
+  },
+  "MTA.DISCOUNT_PCT [c4]": {
+   "value": {
+    "n": "0"
+   }
+  },
+  "MTA.FIRST_PRODUCT_CODES [c1]": {
+   "value": "A-50,B_30"
+  },
+  "MTA.FIRST_PRODUCT_CODES [c2]": {
+   "value": "A-50,B_30,Z-10"
+  },
+  "MTA.FIRST_PRODUCT_CODES [c3]": {
+   "value": "A-50,B_30,Z-10,a-20,b-40"
+  },
+  "MTA.FIRST_PRODUCT_CODES [c4]": {
+   "value": null
+  },
+  "MTA.FIRST_PRODUCT_CODES [c5]": {
+   "value": null
+  },
+  "MTA.FIRST_PRODUCT_CODES [c6]": {
+   "value": "A-50,B_30"
+  },
+  "MTA.LOYALTY_POINTS [c1]": {
+   "value": {
+    "n": "6"
+   }
+  },
+  "MTA.LOYALTY_POINTS [c2]": {
+   "value": {
+    "n": "1"
+   }
+  },
+  "MTA.LOYALTY_POINTS [c3]": {
+   "value": {
+    "n": "0"
+   }
+  },
+  "MTA.ORDER_PLACED_TEXT [c1]": {
+   "value": "2026-01-15 14:45"
+  },
+  "MTA.ORDER_PLACED_TEXT [c2]": {
+   "value": "2026-01-01 00:00"
+  },
+  "MTA.ORDER_PLACED_TEXT [c3]": {
+   "value": "no such order"
+  },
+  "MTA.ORDER_TOTAL_WITH_TAX [c1]": {
+   "value": {
+    "n": "12.05"
+   }
+  },
+  "MTA.ORDER_TOTAL_WITH_TAX [c2]": {
+   "value": {
+    "n": "74.64"
+   }
+  },
+  "MTA.ORDER_TOTAL_WITH_TAX [c3]": {
+   "value": null
+  },
+  "MTA.ORDERS_BETWEEN [c1]": {
+   "value": {
+    "n": "2"
+   }
+  },
+  "MTA.ORDERS_BETWEEN [c2]": {
+   "value": {
+    "n": "1"
+   }
+  },
+  "MTA.ORDERS_BETWEEN [c3]": {
+   "value": {
+    "n": "0"
+   }
+  },
+  "MTA.ORDERS_BETWEEN [c4]": {
+   "value": {
+    "n": "2"
+   }
+  },
+  "MTA.ORDERS_BETWEEN [c5]": {
+   "value": {
+    "n": "2"
+   }
+  },
+  "MTA.ORDERS_BETWEEN [c6]": {
+   "value": {
+    "n": "1"
+   }
+  },
+  "MTA.LOG_ORDER_EVENT [p1]": {
+   "probes": {
+    "rows_logged_now": [
+     {
+      "n": "0"
+     },
+     {
+      "n": "1"
+     }
+    ]
+   }
+  }
+ }
+}

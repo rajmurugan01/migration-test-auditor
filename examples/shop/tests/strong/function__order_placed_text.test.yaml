@@ -1,0 +1,7 @@
+object: ORDER_PLACED_TEXT
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "afternoon order", "source_sql": "SELECT mta.order_placed_text(2) FROM dual", "target_sql": "SELECT mta.order_placed_text(2)"}
+  - {"id": "c2", "description": "midnight order", "source_sql": "SELECT mta.order_placed_text(1) FROM dual", "target_sql": "SELECT mta.order_placed_text(1)"}
+  - {"id": "c3", "description": "missing order", "source_sql": "SELECT mta.order_placed_text(999) FROM dual", "target_sql": "SELECT mta.order_placed_text(999)"}

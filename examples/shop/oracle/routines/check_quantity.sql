@@ -1,0 +1,16 @@
+CREATE OR REPLACE FUNCTION check_quantity(p_qty NUMBER) RETURN VARCHAR2 IS
+BEGIN
+  BEGIN
+    IF p_qty IS NULL OR p_qty <= 0 THEN
+      RAISE_APPLICATION_ERROR(-20001, 'quantity must be positive');
+    END IF;
+  EXCEPTION
+    WHEN OTHERS THEN
+      DBMS_OUTPUT.PUT_LINE(SQLERRM);
+      RAISE;
+  END;
+  RETURN 'accepted';
+EXCEPTION
+  WHEN OTHERS THEN RETURN 'rejected';
+END;
+/

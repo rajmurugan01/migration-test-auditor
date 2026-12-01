@@ -1,0 +1,10 @@
+object: FIRST_PRODUCT_CODES
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "first two", "source_sql": "SELECT mta.first_product_codes(2) FROM dual", "target_sql": "SELECT mta.first_product_codes(2)"}
+  - {"id": "c2", "description": "first three", "source_sql": "SELECT mta.first_product_codes(3) FROM dual", "target_sql": "SELECT mta.first_product_codes(3)"}
+  - {"id": "c3", "description": "all", "source_sql": "SELECT mta.first_product_codes(10) FROM dual", "target_sql": "SELECT mta.first_product_codes(10)"}
+  - {"id": "c4", "description": "zero", "source_sql": "SELECT mta.first_product_codes(0) FROM dual", "target_sql": "SELECT mta.first_product_codes(0)"}
+  - {"id": "c5", "description": "NULL limit", "source_sql": "SELECT mta.first_product_codes(NULL) FROM dual", "target_sql": "SELECT mta.first_product_codes(NULL)"}
+  - {"id": "c6", "description": "fractional limit", "source_sql": "SELECT mta.first_product_codes(2.5) FROM dual", "target_sql": "SELECT mta.first_product_codes(2.5)"}

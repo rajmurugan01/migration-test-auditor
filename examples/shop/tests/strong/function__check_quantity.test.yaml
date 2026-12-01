@@ -1,0 +1,9 @@
+object: CHECK_QUANTITY
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "positive", "source_sql": "SELECT mta.check_quantity(1) FROM dual", "target_sql": "SELECT mta.check_quantity(1)"}
+  - {"id": "c2", "description": "zero", "source_sql": "SELECT mta.check_quantity(0) FROM dual", "target_sql": "SELECT mta.check_quantity(0)"}
+  - {"id": "c3", "description": "negative", "source_sql": "SELECT mta.check_quantity(-1) FROM dual", "target_sql": "SELECT mta.check_quantity(-1)"}
+  - {"id": "c4", "description": "NULL", "source_sql": "SELECT mta.check_quantity(NULL) FROM dual", "target_sql": "SELECT mta.check_quantity(NULL)"}
+  - {"id": "c5", "description": "fractional quantity", "source_sql": "SELECT mta.check_quantity(0.5) FROM dual", "target_sql": "SELECT mta.check_quantity(0.5)"}

@@ -1,0 +1,7 @@
+object: LOYALTY_POINTS
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "fraction above half", "source_sql": "SELECT mta.loyalty_points(2) FROM dual", "target_sql": "SELECT mta.loyalty_points(2)"}
+  - {"id": "c2", "description": "small order", "source_sql": "SELECT mta.loyalty_points(1) FROM dual", "target_sql": "SELECT mta.loyalty_points(1)"}
+  - {"id": "c3", "description": "no lines", "source_sql": "SELECT mta.loyalty_points(999) FROM dual", "target_sql": "SELECT mta.loyalty_points(999)"}

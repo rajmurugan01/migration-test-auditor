@@ -1,0 +1,5 @@
+object: ORDER_TOTAL_WITH_TAX
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "typical input", "source_sql": "SELECT mta.order_total_with_tax(2) FROM dual", "target_sql": "SELECT mta.order_total_with_tax(2)"}

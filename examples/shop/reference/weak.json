@@ -1,0 +1,56 @@
+{
+ "format": 2,
+ "session_tz": "Australia/Sydney",
+ "oracle": "23.26.4.0.0",
+ "outcomes": {
+  "MTA.AVERAGE_LINE_QTY [c1]": {
+   "value": {
+    "n": "3.5"
+   }
+  },
+  "MTA.CHECK_QUANTITY [c1]": {
+   "value": "accepted"
+  },
+  "MTA.CUSTOMER_LABEL [c1]": {
+   "value": "Nguyen, John Paul"
+  },
+  "MTA.DISCOUNT_PCT [c1]": {
+   "value": {
+    "n": "7.5"
+   }
+  },
+  "MTA.FIRST_PRODUCT_CODES [c1]": {
+   "value": "A-50,B_30,Z-10,a-20,b-40"
+  },
+  "MTA.LOYALTY_POINTS [c1]": {
+   "value": {
+    "n": "6"
+   }
+  },
+  "MTA.ORDER_PLACED_TEXT [c1]": {
+   "value": "2026-01-15 14:45"
+  },
+  "MTA.ORDER_TOTAL_WITH_TAX [c1]": {
+   "value": {
+    "n": "74.64"
+   }
+  },
+  "MTA.ORDERS_BETWEEN [c1]": {
+   "value": {
+    "n": "4"
+   }
+  },
+  "MTA.LOG_ORDER_EVENT [p1]": {
+   "probes": {
+    "rows": [
+     {
+      "n": "0"
+     },
+     {
+      "n": "1"
+     }
+    ]
+   }
+  }
+ }
+}

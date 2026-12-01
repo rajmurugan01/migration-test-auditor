@@ -1,0 +1,8 @@
+object: DISCOUNT_PCT
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "known code", "source_sql": "SELECT mta.discount_pct('SPRING') FROM dual", "target_sql": "SELECT mta.discount_pct('SPRING')"}
+  - {"id": "c2", "description": "unknown code", "source_sql": "SELECT mta.discount_pct('NOPE') FROM dual", "target_sql": "SELECT mta.discount_pct('NOPE')"}
+  - {"id": "c3", "description": "NULL code", "source_sql": "SELECT mta.discount_pct(NULL) FROM dual", "target_sql": "SELECT mta.discount_pct(NULL)"}
+  - {"id": "c4", "description": "empty code", "source_sql": "SELECT mta.discount_pct('') FROM dual", "target_sql": "SELECT mta.discount_pct('')"}

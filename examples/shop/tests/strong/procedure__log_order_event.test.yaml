@@ -1,0 +1,5 @@
+object: LOG_ORDER_EVENT
+schema: MTA
+type: procedure
+cases:
+  - {"id": "p1", "description": "logs the server time, not the session time", "call_source": "BEGIN mta.log_order_event(1); END;", "call_target": "CALL mta.log_order_event(1)", "verify": [{"name": "rows_logged_now", "source_sql": "SELECT COUNT(*) FROM mta.audit_log WHERE ABS(logged_at - CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE)) < 1/24", "target_sql": "SELECT count(*) FROM mta.audit_log WHERE abs(extract(epoch FROM logged_at - (now() AT TIME ZONE 'UTC'))) < 3600"}]}

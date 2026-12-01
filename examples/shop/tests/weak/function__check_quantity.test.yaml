@@ -1,0 +1,5 @@
+object: CHECK_QUANTITY
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "typical input", "source_sql": "SELECT mta.check_quantity(1) FROM dual", "target_sql": "SELECT mta.check_quantity(1)"}

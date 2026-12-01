@@ -1,0 +1,10 @@
+object: ORDERS_BETWEEN
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "both ends on an order", "source_sql": "SELECT mta.orders_between(TO_DATE('2026-01-01 00:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-02-01 00:00', 'YYYY-MM-DD HH24:MI')) FROM dual", "target_sql": "SELECT mta.orders_between(TIMESTAMP '2026-01-01 00:00:00', TIMESTAMP '2026-02-01 00:00:00')"}
+  - {"id": "c2", "description": "starts after midnight", "source_sql": "SELECT mta.orders_between(TO_DATE('2026-01-15 12:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-02-01 00:00', 'YYYY-MM-DD HH24:MI')) FROM dual", "target_sql": "SELECT mta.orders_between(TIMESTAMP '2026-01-15 12:00:00', TIMESTAMP '2026-02-01 00:00:00')"}
+  - {"id": "c3", "description": "empty range", "source_sql": "SELECT mta.orders_between(TO_DATE('2027-01-01 00:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2027-02-01 00:00', 'YYYY-MM-DD HH24:MI')) FROM dual", "target_sql": "SELECT mta.orders_between(TIMESTAMP '2027-01-01 00:00:00', TIMESTAMP '2027-02-01 00:00:00')"}
+  - {"id": "c4", "description": "starts just after an order", "source_sql": "SELECT mta.orders_between(TO_DATE('2026-01-15 15:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-02-02 00:00', 'YYYY-MM-DD HH24:MI')) FROM dual", "target_sql": "SELECT mta.orders_between(TIMESTAMP '2026-01-15 15:00:00', TIMESTAMP '2026-02-02 00:00:00')"}
+  - {"id": "c5", "description": "ends just after an order", "source_sql": "SELECT mta.orders_between(TO_DATE('2026-01-01 00:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-01-15 15:00', 'YYYY-MM-DD HH24:MI')) FROM dual", "target_sql": "SELECT mta.orders_between(TIMESTAMP '2026-01-01 00:00:00', TIMESTAMP '2026-01-15 15:00:00')"}
+  - {"id": "c6", "description": "ends before an order on the same day", "source_sql": "SELECT mta.orders_between(TO_DATE('2026-01-01 00:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-01-15 12:00', 'YYYY-MM-DD HH24:MI')) FROM dual", "target_sql": "SELECT mta.orders_between(TIMESTAMP '2026-01-01 00:00:00', TIMESTAMP '2026-01-15 12:00:00')"}

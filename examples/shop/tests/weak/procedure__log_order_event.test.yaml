@@ -1,0 +1,5 @@
+object: LOG_ORDER_EVENT
+schema: MTA
+type: procedure
+cases:
+  - {"id": "p1", "description": "writes one row", "call_source": "BEGIN mta.log_order_event(1); END;", "call_target": "CALL mta.log_order_event(1)", "verify": [{"name": "rows", "source_sql": "SELECT COUNT(*) FROM mta.audit_log", "target_sql": "SELECT count(*) FROM mta.audit_log"}]}

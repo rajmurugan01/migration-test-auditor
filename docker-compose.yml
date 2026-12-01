@@ -1,0 +1,29 @@
+# Local only: both databases listen on 127.0.0.1. Copy .env.example to .env first.
+name: mta
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart@sha256:cebd977833411a42170777d8e9ccf616a028a2bb137ae96498354ab6c7510268
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?copy .env.example to .env}
+      APP_USER: mta
+      APP_USER_PASSWORD: ${ORACLE_APP_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${ORACLE_PORT:-15210}:1521"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+  postgres:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_USER: mta
+      POSTGRES_DB: mta
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mta -d mta"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

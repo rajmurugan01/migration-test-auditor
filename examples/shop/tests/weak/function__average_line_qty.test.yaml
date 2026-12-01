@@ -1,0 +1,5 @@
+object: AVERAGE_LINE_QTY
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "typical input", "source_sql": "SELECT mta.average_line_qty(2) FROM dual", "target_sql": "SELECT mta.average_line_qty(2)"}

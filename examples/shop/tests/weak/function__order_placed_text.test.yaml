@@ -1,0 +1,5 @@
+object: ORDER_PLACED_TEXT
+schema: MTA
+type: function
+cases:
+  - {"id": "c1", "description": "typical input", "source_sql": "SELECT mta.order_placed_text(2) FROM dual", "target_sql": "SELECT mta.order_placed_text(2)"}
