@@ -23,6 +23,7 @@ python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 
 # load the example schema, data and routines into both databases
+# (the schema is named by MTA_SCHEMA, default mta; the sample audit uses demo)
 .venv/bin/mta setup
 
 # run the weak example suite on Oracle and keep the results
@@ -68,6 +69,17 @@ session it catches 24, because the `SYSDATE` bug is invisible there:
     --reference examples/shop/reference/strong.json \
     --proof examples/shop/tests/strong --allow-self-proof --session-tz UTC
 ```
+
+## Auditing a public sample
+
+`examples/dbmig-sample` audits the 58 tests of the Oracle to PostgreSQL sample run in
+[aws-samples/sample-dbmig-aidlc](https://github.com/aws-samples/sample-dbmig-aidlc)
+(commit `7da2fc2`). On Oracle Database Free 23.26.4 and PostgreSQL 17.12 all 58 pass on
+both databases. In my run on 2 December 2026 the audit planted 23 bugs and caught 8 (3 of the
+12 planted Oracle-to-PostgreSQL bugs and 5 of the 11 planted general bugs). Most data rows are
+written here to follow what the sample publishes, so read the figure as a result of this
+run, not of the sample's own database. Steps and caveats are in
+[examples/dbmig-sample/README.md](examples/dbmig-sample/README.md).
 
 ## Auditing your own routines (experimental)
 
@@ -210,10 +222,9 @@ reported separately:
 - **A bug is mostly planted by removing a correct guard.** Where your conversion handles
   a difference another way, or does not handle it at all, there is nothing to remove. The
   report names the fault classes it found no place for, and knows nothing about them. The
-  catch rate describes the sites that were found, not the quality of the conversion. In a
-  text-only trial on the 27 routine bodies of one public sample
-  (`sample-run-oracle-to-pg` in aws-samples/sample-dbmig-aidlc) the rules found places
-  for 7 of the 12 classes; those bugs were not run.
+  catch rate describes the sites that were found, not the quality of the conversion. In the
+  sample run described under "Auditing a public sample" the rules found places for 7 of
+  the 12 fault classes.
 - The planting rules are text patterns, not a parser (F03 misses
   `CAST(a AS numeric) / b`, for example). F06 matches by column and parameter name, and
   skips a name that is also used for a column, input or output parameter, or local variable

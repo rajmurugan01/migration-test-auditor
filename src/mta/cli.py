@@ -12,7 +12,7 @@ from . import report
 from .audit import CaseSuite, CommandSuite, audit, prove
 from .cases import load_suite
 from .config import DEFAULT_SESSION_TZ, load_env
-from .db import SCHEMA, Copies, Oracle, connect
+from .db import Copies, Oracle, connect, create_oracle_user, schema_of
 from .errors import MtaError
 from .outcome import run_case
 from .routines import mutants
@@ -36,14 +36,22 @@ def setup(args) -> int:
     for path in scripts["oracle"]:
         Oracle.statements(path)  # reject a malformed script before anything is dropped
     env = load_env()
+    schema = schema_of(env)
     engines = {}
     try:
-        for name in scripts:
+        # PostgreSQL is looked at first, so that a refused setup has created no Oracle user.
+        engines["postgres"] = connect("postgres", env, args.session_tz)
+        held = len(engines["postgres"].objects())
+        if held and not args.yes:
+            raise MtaError(f"schema {schema} already holds {held} PostgreSQL objects, which "
+                           "would be dropped. Re-run with --yes to replace them.")
+        create_oracle_user(env)
+        for name in ("oracle",):
             engines[name] = connect(name, env, args.session_tz)
         existing = {name: len(engine.objects()) for name, engine in engines.items()}
         if any(existing.values()) and not args.yes:
             raise MtaError(
-                f"schema {SCHEMA} already holds {existing['oracle']} Oracle and "
+                f"schema {schema} already holds {existing['oracle']} Oracle and "
                 f"{existing['postgres']} PostgreSQL objects, which would be dropped. "
                 "Re-run with --yes to replace them.")
         engines["postgres"].rollback()
@@ -130,9 +138,11 @@ def check(args) -> int:
 
 def mutate(args) -> int:
     """List the bugs that can be planted in the converted routines."""
-    engine = connect("postgres", load_env(), schema=args.schema)
+    env = load_env()
+    schema = args.schema or schema_of(env)
+    engine = connect("postgres", env, schema=schema)
     try:
-        found, skipped = mutants(engine, args.schema)
+        found, skipped = mutants(engine, schema)
     finally:
         engine.close()
     for m in found:
@@ -171,19 +181,20 @@ def run(args) -> int:
     for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
         signal.signal(number, lambda received, _: sys.exit(128 + received))
     env = load_env()
+    schema = args.schema or schema_of(env)
     timezone = args.session_tz or (reference or {}).get("session_tz") or DEFAULT_SESSION_TZ
 
     def session(database=None, tz=DEFAULT_SESSION_TZ):
-        return connect("postgres", env, tz, schema=args.schema, database=database)
+        return connect("postgres", env, tz, schema=schema, database=database)
 
     source = session()  # read only, and closed before the database is copied
     try:
-        found, skipped = mutants(source, args.schema)
+        found, skipped = mutants(source, schema)
         versions = {"postgres": source.version(), "oracle": (reference or {}).get("oracle")}
     finally:
         source.close()
     if not found:
-        raise MtaError(f"nothing to plant in schema {args.schema}")
+        raise MtaError(f"nothing to plant in schema {schema}")
 
     with Copies(env) as copies:
         # The proof runs in its own session, away from UTC, whatever the audited suite uses.
@@ -193,7 +204,7 @@ def run(args) -> int:
         finally:
             prover.close()
         if args.command_line:
-            suite = CommandSuite(copies, session, args.schema, args.command_line, args.timeout)
+            suite = CommandSuite(copies, session, schema, args.command_line, args.timeout)
             results, label = audit(found, proven.verdicts, suite), args.command_line
         else:
             engine = session(copies.fresh(), timezone)
@@ -205,7 +216,7 @@ def run(args) -> int:
     summary = report.summarise(
         results, label, excluded=suite.excluded, unused_proof=proven.unused,
         raising_proof=proven.raising, skipped=skipped, self_proof=self_proof,
-        run={"proof": args.proof, "schema": args.schema,
+        run={"proof": args.proof, "schema": schema,
              "session_time_zone": "set by the command" if args.command_line else timezone,
              **versions})
     as_md, as_json = report.write(summary, out)
@@ -262,7 +273,7 @@ def parser() -> argparse.ArgumentParser:
         if name == "record":
             sub.add_argument("--session-tz", default=DEFAULT_SESSION_TZ)
     sub = command("mutate", mutate)
-    sub.add_argument("--schema", default=SCHEMA)
+    sub.add_argument("--schema", help="default: MTA_SCHEMA, or mta")
     sub = command("run", run)
     tests = sub.add_mutually_exclusive_group(required=True)
     tests.add_argument("--suite", nargs=2, metavar=("FORMAT", "DIR"), help="dbmig <directory>")
@@ -271,7 +282,7 @@ def parser() -> argparse.ArgumentParser:
                      help=".test.yaml cases that show a planted bug changes behaviour")
     sub.add_argument("--reference", help="Oracle outcomes for the suite (needed with --suite)")
     sub.add_argument("--allow-self-proof", action="store_true")
-    sub.add_argument("--schema", default=SCHEMA)
+    sub.add_argument("--schema", help="default: MTA_SCHEMA, or mta")
     sub.add_argument("--session-tz", help="session time zone for a dbmig suite")
     sub.add_argument("--timeout", type=int, default=120, help="seconds per command run")
     sub.add_argument("--out", default="reports")

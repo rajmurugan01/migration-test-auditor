@@ -10,7 +10,53 @@ from typing import Any
 from .config import DEFAULT_SESSION_TZ, require
 from .errors import MtaError
 
-SCHEMA = "mta"
+# The database login, and the PostgreSQL database. The schema audited is a setting.
+LOGIN = "mta"
+
+
+def schema_of(env: dict[str, str]) -> str:
+    """The schema under audit: MTA_SCHEMA, by default "mta". On Oracle it is also the user."""
+    name = env.get("MTA_SCHEMA") or LOGIN
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,29}", name) or name.startswith("pg_") \
+            or name in ("public", "sys", "system", "information_schema"):
+        raise MtaError(f"MTA_SCHEMA must be a lower-case schema name of your own, not {name!r}")
+    return name
+
+
+def create_oracle_user(env: dict[str, str]) -> None:
+    """The container creates only the default user; make the schema's user if it is missing."""
+    import oracledb
+
+    name = schema_of(env)
+    if name == LOGIN:
+        return
+    password = require(env, "ORACLE_APP_PASSWORD")
+    if '"' in password:
+        raise MtaError("ORACLE_APP_PASSWORD must not contain a double quote")
+    dsn = f"127.0.0.1:{env.get('ORACLE_PORT', '15210')}/FREEPDB1"
+    try:
+        with oracledb.connect(user="system", password=require(env, "ORACLE_PASSWORD"),
+                              dsn=dsn) as admin, admin.cursor() as cursor:
+            cursor.execute("SELECT oracle_maintained FROM all_users WHERE username = :n",
+                           n=name.upper())
+            found = cursor.fetchone()
+            if found and found[0] == "Y":
+                raise MtaError(f"{name} is one of Oracle's own users; choose another MTA_SCHEMA")
+            if found:
+                try:
+                    oracledb.connect(user=name, password=password, dsn=dsn).close()
+                    return  # an existing user that can log in is left as it is
+                except oracledb.Error as exc:
+                    code = getattr(exc.args[0], "full_code", "")
+                    if code != "ORA-01045":  # 01045: half made, it cannot yet log in
+                        raise MtaError(f"Oracle user {name} exists and cannot be used with "
+                                       f"ORACLE_APP_PASSWORD ({code}); it was not changed") from exc
+            else:
+                cursor.execute(f'CREATE USER {name} IDENTIFIED BY "{password}" '
+                               "DEFAULT TABLESPACE users QUOTA UNLIMITED ON users")
+            cursor.execute(f"GRANT CONNECT, RESOURCE, CREATE VIEW, CREATE SYNONYM TO {name}")
+    except oracledb.Error as exc:
+        raise MtaError(f"cannot create the Oracle user {name}: {str(exc).strip()}") from exc
 
 # Dropped in this order by `reset`; each list is read again just before it is dropped.
 ORACLE_OBJECTS = ("MATERIALIZED VIEW", "VIEW", "SYNONYM", "TABLE", "SEQUENCE", "TRIGGER",
@@ -71,7 +117,8 @@ class Oracle(Engine):
 
         oracledb.defaults.fetch_lobs = False
         dsn = f"127.0.0.1:{env.get('ORACLE_PORT', '15210')}/FREEPDB1"
-        conn = oracledb.connect(user=SCHEMA, password=require(env, "ORACLE_APP_PASSWORD"), dsn=dsn)
+        conn = oracledb.connect(user=schema_of(env), password=require(env, "ORACLE_APP_PASSWORD"),
+                                dsn=dsn)
         conn.outputtypehandler = exact_numbers
         super().__init__(conn)
         self.error = oracledb.Error
@@ -155,7 +202,7 @@ class Oracle(Engine):
 # an event trigger, counts as outside.
 _DEPENDANTS = """
 WITH RECURSIVE found(classid, objid, objsubid) AS (
-    SELECT 'pg_namespace'::regclass::oid, to_regnamespace('mta')::oid, 0
+    SELECT 'pg_namespace'::regclass::oid, to_regnamespace('__SCHEMA__')::oid, 0
   UNION
     SELECT d.classid, d.objid, d.objsubid FROM pg_depend d
     JOIN found f ON d.refclassid = f.classid AND d.refobjid = f.objid
@@ -178,14 +225,14 @@ WITH RECURSIVE found(classid, objid, objsubid) AS (
     UNION ALL SELECT 'pg_amproc'::regclass::oid, a.oid, o.opfnamespace
       FROM pg_amproc a JOIN pg_opfamily o ON o.oid = a.amprocfamily
     -- A cast is the schema's own if it involves its types and nothing from elsewhere.
-    UNION ALL SELECT 'pg_cast'::regclass::oid, c.oid, to_regnamespace('mta')::oid
+    UNION ALL SELECT 'pg_cast'::regclass::oid, c.oid, to_regnamespace('__SCHEMA__')::oid
       FROM pg_cast c JOIN pg_type s ON s.oid = c.castsource JOIN pg_type t ON t.oid = c.casttarget
       LEFT JOIN pg_proc p ON p.oid = c.castfunc
-      WHERE to_regnamespace('mta') IN (s.typnamespace, t.typnamespace)
-        AND s.typnamespace IN (to_regnamespace('mta'), 'pg_catalog'::regnamespace)
-        AND t.typnamespace IN (to_regnamespace('mta'), 'pg_catalog'::regnamespace)
+      WHERE to_regnamespace('__SCHEMA__') IN (s.typnamespace, t.typnamespace)
+        AND s.typnamespace IN (to_regnamespace('__SCHEMA__'), 'pg_catalog'::regnamespace)
+        AND t.typnamespace IN (to_regnamespace('__SCHEMA__'), 'pg_catalog'::regnamespace)
         AND (p.oid IS NULL
-             OR p.pronamespace IN (to_regnamespace('mta'), 'pg_catalog'::regnamespace))
+             OR p.pronamespace IN (to_regnamespace('__SCHEMA__'), 'pg_catalog'::regnamespace))
 )
 SELECT DISTINCT i.type || ' ' || i.identity
 FROM found f
@@ -193,29 +240,33 @@ CROSS JOIN LATERAL pg_identify_object(f.classid, f.objid, f.objsubid) i
 LEFT JOIN owned o ON o.classid = f.classid AND o.objid = f.objid
 LEFT JOIN pg_namespace n ON n.oid = o.namespace
 WHERE f.objid IS NOT NULL
-  AND coalesce(i.schema, n.nspname, '') NOT IN ('mta', 'pg_toast')
+  AND coalesce(i.schema, n.nspname, '') NOT IN ('__SCHEMA__', 'pg_toast')
 """
 
 
 def source_database(env: dict[str, str]) -> str:
-    return env.get("MTA_DATABASE") or SCHEMA
+    return env.get("MTA_DATABASE") or LOGIN
 
 
 class Postgres(Engine):
     name = "postgres"
 
-    def __init__(self, env: dict[str, str], session_tz: str, schema: str = SCHEMA,
+    def __init__(self, env: dict[str, str], session_tz: str, schema: str | None = None,
                  database: str | None = None):
         import psycopg
 
+        self.schema = schema or schema_of(env)
+        if not re.fullmatch(r"\w+", self.schema):
+            raise MtaError(f"not a schema name: {self.schema!r}")
+
         conn = psycopg.connect(
-            host="127.0.0.1", port=env.get("POSTGRES_PORT", "55432"), user=SCHEMA,
+            host="127.0.0.1", port=env.get("POSTGRES_PORT", "55432"), user=LOGIN,
             dbname=database or source_database(env),
             password=require(env, "POSTGRES_PASSWORD"), connect_timeout=10)
         super().__init__(conn)
         self.error = psycopg.Error
         self.execute(f"SET TIME ZONE '{session_tz}'")
-        self.execute(f'SET search_path TO "{schema}"')
+        self.execute(f'SET search_path TO "{self.schema}"')
         self.execute("SET statement_timeout = '10s'")  # a planted bug may never finish
         self.commit()
 
@@ -236,24 +287,24 @@ class Postgres(Engine):
     def objects(self) -> list[tuple]:
         return self.rows(
             "SELECT relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-            f"WHERE n.nspname = '{SCHEMA}' UNION ALL SELECT proname FROM pg_proc p "
-            f"JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = '{SCHEMA}' "
+            f"WHERE n.nspname = '{self.schema}' UNION ALL SELECT proname FROM pg_proc p "
+            f"JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = '{self.schema}' "
             "UNION ALL SELECT typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
-            f"WHERE n.nspname = '{SCHEMA}' AND t.typtype IN ('e', 'd', 'r')")
+            f"WHERE n.nspname = '{self.schema}' AND t.typtype IN ('e', 'd', 'r')")
 
     def outside_dependants(self) -> list[str]:
         """Objects dropped with the schema that belong somewhere else."""
-        return sorted(r[0] for r in self.rows(_DEPENDANTS))
+        return sorted(r[0] for r in self.rows(_DEPENDANTS.replace("__SCHEMA__", self.schema)))
 
     def reset(self) -> None:
         lost = self.outside_dependants()
         if lost:
             self.rollback()
             raise MtaError(
-                f"dropping schema {SCHEMA} would also remove objects outside it; nothing was "
+                f"dropping schema {self.schema} would also remove objects outside it; nothing was "
                 "changed. Remove these first:\n  " + "\n  ".join(lost[:20]))
-        self.execute(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE")
-        self.execute(f"CREATE SCHEMA {SCHEMA}")
+        self.execute(f"DROP SCHEMA IF EXISTS {self.schema} CASCADE")
+        self.execute(f"CREATE SCHEMA {self.schema}")
         # Routines may call ones that are loaded later; they are validated afterwards.
         self.execute("SET check_function_bodies = off")
 
@@ -265,7 +316,7 @@ class Postgres(Engine):
         for (definition,) in self.rows(
                 "SELECT pg_get_functiondef(p.oid) FROM pg_proc p "
                 "JOIN pg_namespace n ON n.oid = p.pronamespace "
-                f"WHERE n.nspname = '{SCHEMA}' AND p.prokind IN ('f', 'p')"):
+                f"WHERE n.nspname = '{self.schema}' AND p.prokind IN ('f', 'p')"):
             self.execute(definition)
 
 
@@ -291,7 +342,7 @@ class Copies:
 
         if self._admin is None or self._admin.closed or self._admin.broken:
             self._admin = psycopg.connect(
-                host="127.0.0.1", port=self.env.get("POSTGRES_PORT", "55432"), user=SCHEMA,
+                host="127.0.0.1", port=self.env.get("POSTGRES_PORT", "55432"), user=LOGIN,
                 dbname="postgres", password=require(self.env, "POSTGRES_PASSWORD"),
                 connect_timeout=10, autocommit=True)
             self._admin.execute("SELECT pg_advisory_lock(hashtext(%s))", (self.token,))

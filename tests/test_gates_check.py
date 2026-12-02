@@ -6,7 +6,8 @@ import pytest
 from conftest import CHECK, REFERENCE, STRONG, sql
 from mta.cli import main
 from mta.config import load_env
-from mta.db import connect
+from mta.db import connect, create_oracle_user, schema_of
+from mta.errors import MtaError
 
 CHECK_ARGS = ["check", "--suite", STRONG, "--reference", REFERENCE[STRONG]]
 
@@ -288,3 +289,130 @@ def test_gates_setup_reloads_a_schema_holding_its_own_objects(kind, shop):
         assert main(CHECK_ARGS) == 0
     finally:
         sql("DROP PUBLICATION IF EXISTS mta_pub", "DROP PUBLICATION IF EXISTS mta_pub_one")
+
+
+def drop_oracle_user(name):
+    import oracledb
+
+    env = load_env()
+    dsn = f"127.0.0.1:{env.get('ORACLE_PORT', '15210')}/FREEPDB1"
+    with oracledb.connect(user="system", password=env["ORACLE_PASSWORD"], dsn=dsn) as admin:
+        with admin.cursor() as cursor:
+            cursor.execute("SELECT COUNT(*) FROM all_users WHERE username = :n", n=name.upper())
+            if cursor.fetchone()[0]:
+                cursor.execute(f"DROP USER {name} CASCADE")
+
+
+def test_gates_the_schema_is_a_setting(shop, tmp_path, monkeypatch, capsys):
+    project = tmp_path / "other"
+    for engine, text in (
+            ("oracle", "CREATE TABLE t (n NUMBER)\n/\nINSERT INTO t VALUES (7)\n/\n"
+                       "CREATE OR REPLACE FUNCTION top_n RETURN NUMBER IS v NUMBER; BEGIN "
+                       "SELECT MAX(n) INTO v FROM t WHERE n <= 7; RETURN v; END;\n/\n"),
+            ("postgres", "CREATE TABLE t (n int);\nINSERT INTO t VALUES (7);\n"
+                         "CREATE FUNCTION top_n() RETURNS int LANGUAGE plpgsql AS $$ DECLARE v int; "
+                         "BEGIN SELECT max(n) INTO v FROM t WHERE n <= 7; RETURN v; END $$;\n")):
+        (project / engine).mkdir(parents=True)
+        (project / engine / "01.sql").write_text(text)
+    suite = tmp_path / "suite"
+    suite.mkdir()
+    (suite / "a.test.yaml").write_text(
+        'object: TOP_N\nschema: AUDITDEMO\ncases: [{id: a, source_sql: "SELECT auditdemo.top_n FROM '
+        'dual", target_sql: "SELECT auditdemo.top_n()"}]\n')
+    args = ["--suite", str(suite), "--reference", str(tmp_path / "r.json")]
+    drop_oracle_user("auditdemo")  # so that creating it is tested every time
+    try:
+        with monkeypatch.context() as patched:
+            patched.setenv("MTA_SCHEMA", "auditdemo")
+            assert main(["setup", "--project", str(project), "--yes"]) == 0
+            assert main(["record", *args]) == 0 and main(["check", *args]) == 0
+            assert main(["run", "--out", str(tmp_path / "out"), "--suite", "dbmig", str(suite),
+                         "--reference", str(tmp_path / "r.json"), "--proof", str(suite),
+                         "--allow-self-proof"]) == 0
+            assert main(["setup", "--project", str(project)]) == 2
+            assert main(["mutate"]) == 0
+            sql("CREATE SCHEMA keep", "CREATE VIEW keep.v AS SELECT n FROM auditdemo.t")
+            try:
+                assert main(["setup", "--project", str(project), "--yes"]) == 2
+            finally:
+                sql("DROP SCHEMA keep CASCADE")
+        output = capsys.readouterr()
+        assert "schema auditdemo already holds 2 PostgreSQL objects" in output.err
+        assert "keep.v" in output.err and "F12-top_n-1" in output.out
+        assert main(CHECK_ARGS) == 0  # the default schema was not touched
+    finally:
+        sql("DROP SCHEMA IF EXISTS auditdemo CASCADE")
+        drop_oracle_user("auditdemo")
+
+
+# These call the checks directly: if one regressed, running setup would do real damage.
+@pytest.mark.parametrize("name", ["x; DROP", "public", "information_schema", "pg_catalog",
+                                  "pg_anything", "sys", "system", "Demo"])
+def test_gates_schemas_that_must_not_be_dropped_are_refused(name):
+    with pytest.raises(MtaError, match="must be a lower-case schema name of your own"):
+        schema_of({"MTA_SCHEMA": name})
+
+
+def test_gates_one_of_oracles_users_is_refused():
+    with pytest.raises(MtaError, match="Oracle's own users"):
+        create_oracle_user(load_env() | {"MTA_SCHEMA": "xdb"})
+
+
+def system(*statements):
+    import oracledb
+
+    env = load_env()
+    dsn = f"127.0.0.1:{env.get('ORACLE_PORT', '15210')}/FREEPDB1"
+    with oracledb.connect(user="system", password=env["ORACLE_PASSWORD"], dsn=dsn) as admin:
+        with admin.cursor() as cursor:
+            for statement in statements:
+                cursor.execute(statement)
+
+
+def grants(name):
+    import oracledb
+
+    env = load_env()
+    dsn = f"127.0.0.1:{env.get('ORACLE_PORT', '15210')}/FREEPDB1"
+    with oracledb.connect(user="system", password=env["ORACLE_PASSWORD"], dsn=dsn) as admin:
+        with admin.cursor() as cursor:
+            cursor.execute("SELECT granted_role FROM dba_role_privs WHERE grantee = :n "
+                           "ORDER BY 1", n=name.upper())
+            return [r[0] for r in cursor.fetchall()]
+
+
+@pytest.fixture
+def no_user():
+    drop_oracle_user("auditdemo")
+    yield load_env() | {"MTA_SCHEMA": "auditdemo"}
+    drop_oracle_user("auditdemo")
+
+
+def test_gates_a_users_own_account_is_not_changed(no_user):
+    system('CREATE USER auditdemo IDENTIFIED BY "other_password_1"')
+    with pytest.raises(MtaError, match="it was not changed"):
+        create_oracle_user(no_user)
+    assert grants("auditdemo") == []
+
+
+def test_gates_a_half_made_user_is_completed(no_user):
+    system(f'CREATE USER auditdemo IDENTIFIED BY "{no_user["ORACLE_APP_PASSWORD"]}"')
+    create_oracle_user(no_user)
+    assert grants("auditdemo") == ["CONNECT", "RESOURCE"]
+
+
+def test_gates_a_password_with_a_quote_is_refused(no_user):
+    with pytest.raises(MtaError, match="double quote"):
+        create_oracle_user(no_user | {"ORACLE_APP_PASSWORD": 'a"b'})
+
+
+def test_gates_a_refused_setup_creates_no_oracle_user(shop, no_user, monkeypatch):
+    sql("CREATE SCHEMA auditdemo", "CREATE TABLE auditdemo.keep (n int)")
+    try:
+        with monkeypatch.context() as patched:
+            patched.setenv("MTA_SCHEMA", "auditdemo")
+            assert main(["setup"]) == 2
+        with pytest.raises(Exception, match="ORA-01918"):  # no such user
+            system("ALTER USER auditdemo ACCOUNT LOCK")
+    finally:
+        sql("DROP SCHEMA auditdemo CASCADE")
